@@ -6,3 +6,37 @@
 
 <h1>Prijava u sustav</h1>
 <p>Korisnici će se kasnije prijavljivati odabirom uloge i unosom četveroznamenkastog PIN-a.</p>
+
+@if (!string.IsNullOrWhiteSpace(Model.PorukaStatusa))
+{
+    <div class="alert alert-success" role="alert">
+        @Model.PorukaStatusa
+    </div>
+}
+
+<form method="post" class="mt-4" novalidate>
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="mb-3">
+        <label asp-for="OdabranaUloga" class="form-label">Uloga</label>
+        <select asp-for="OdabranaUloga" class="form-select">
+            <option value="">Odaberite ulogu</option>
+            <option value="Animator">Animator</option>
+            <option value="Recepcija">Recepcija</option>
+            <option value="Administrator">Administrator</option>
+        </select>
+        <span asp-validation-for="OdabranaUloga" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Pin" class="form-label">PIN</label>
+        <input asp-for="Pin" class="form-control" maxlength="4" inputmode="numeric" autocomplete="off" />
+        <span asp-validation-for="Pin" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Prijavi se</button>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

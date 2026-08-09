@@ -1,10 +1,50 @@
 ﻿@page
 @model IndexModel
 @{
-    ViewData["Title"] = "Početna";
+    ViewData["Title"] = "Prijava";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Dobrodošli u zinX</h1>
-    <p>Početna struktura sučelja je spremna za daljnji razvoj.</p>
+<div class="login-page">
+    <div class="login-card">
+        <h1 class="h3 mb-2 text-center">Prijava u sustav</h1>
+        <p class="text-muted text-center mb-4">Odaberite ulogu i unesite četveroznamenkasti PIN.</p>
+
+        @if (!string.IsNullOrWhiteSpace(Model.PorukaStatusa))
+        {
+            <div class="alert alert-success" role="alert">
+                @Model.PorukaStatusa
+            </div>
+        }
+
+        <form method="post" novalidate>
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+
+            <fieldset class="mb-3">
+                <legend class="form-label mb-2">Uloga</legend>
+                <div class="role-options">
+                    <input asp-for="OdabranaUloga" type="radio" id="uloga-animator" value="Animator" class="role-input" />
+                    <label for="uloga-animator" class="role-option">Animator</label>
+
+                    <input asp-for="OdabranaUloga" type="radio" id="uloga-recepcija" value="Recepcija" class="role-input" />
+                    <label for="uloga-recepcija" class="role-option">Recepcija</label>
+
+                    <input asp-for="OdabranaUloga" type="radio" id="uloga-administrator" value="Administrator" class="role-input" />
+                    <label for="uloga-administrator" class="role-option">Administrator</label>
+                </div>
+                <span asp-validation-for="OdabranaUloga" class="text-danger"></span>
+            </fieldset>
+
+            <div class="mb-3">
+                <label asp-for="Pin" class="form-label">PIN</label>
+                <input asp-for="Pin" class="form-control" maxlength="4" inputmode="numeric" autocomplete="off" />
+                <span asp-validation-for="Pin" class="text-danger"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100">Prijavi se</button>
+        </form>
+    </div>
 </div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
