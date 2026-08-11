@@ -25,7 +25,7 @@
                        class="order-mini-card order-mini-card-link @(Model.OdabranaNarudzba?.Id == narudzba.Id ? "order-mini-card--active" : "")">
                         <div class="fw-semibold">#@narudzba.Id · @narudzba.ReservationLastName</div>
                         <div class="small text-muted">@narudzba.Package?.Name</div>
-                        <span class="status-badge @(narudzba.Status == "U naplati" ? "status-badge--naplati" : "status-badge--spreman")">@narudzba.Status</span>
+                        <span class="status-badge @(narudzba.Status == "U naplati" ? "status-badge--naplati" : narudzba.Status == "U izradi" ? "status-badge--izradi" : "status-badge--spreman")">@narudzba.Status</span>
                     </a>
                 }
             </div>
@@ -49,7 +49,7 @@
 
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <h2 class="h5 mb-0">Detalji narudžbe #@narudzba.Id</h2>
-                <span class="status-badge @(narudzba.Status == "U naplati" ? "status-badge--naplati" : "status-badge--spreman")">@narudzba.Status</span>
+                <span class="status-badge @(narudzba.Status == "U naplati" ? "status-badge--naplati" : narudzba.Status == "U izradi" ? "status-badge--izradi" : "status-badge--spreman")">@narudzba.Status</span>
             </div>
 
             @if (!string.IsNullOrWhiteSpace(Model.PorukaUspjeha))
@@ -64,6 +64,12 @@
                 <form method="post" asp-page-handler="Otvori" asp-route-id="@narudzba.Id" class="mb-3">
                     <button type="submit" class="btn action-button">Otvori nalog</button>
                 </form>
+            }
+            else if (narudzba.Status == "U izradi")
+            {
+                <div class="mb-3">
+                    <button type="button" class="btn action-button action-button--outline" disabled>Nalog nije spreman</button>
+                </div>
             }
 
             <dl class="row mb-3">
@@ -81,6 +87,12 @@
 
                 <dt class="col-sm-4">Broj čarapa</dt>
                 <dd class="col-sm-8">@narudzba.SocksCount</dd>
+
+                @if (!string.IsNullOrWhiteSpace(narudzba.KitchenReceiptNumber))
+                {
+                    <dt class="col-sm-4">Broj kuhinjskog računa</dt>
+                    <dd class="col-sm-8">@narudzba.KitchenReceiptNumber</dd>
+                }
 
                 <dt class="col-sm-4">Broj porcija hrane</dt>
                 <dd class="col-sm-8">@ukupnoObroka</dd>
@@ -135,6 +147,10 @@
                         <label asp-for="EditSocksCount" class="form-label">Broj čarapa</label>
                         <input asp-for="EditSocksCount" type="number" min="0" class="form-control" />
                         <span asp-validation-for="EditSocksCount" class="text-danger"></span>
+                    </div>
+                    <div>
+                        <label asp-for="EditKitchenReceiptNumber" class="form-label">Broj kuhinjskog računa</label>
+                        <input asp-for="EditKitchenReceiptNumber" class="form-control" />
                     </div>
                 </div>
 

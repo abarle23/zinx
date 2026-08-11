@@ -31,6 +31,9 @@ public class AnimatorModel : PageModel
     public int? SocksCount { get; set; }
 
     [BindProperty]
+    public string? KitchenReceiptNumber { get; set; }
+
+    [BindProperty]
     public int? HotDogPommesQuantity { get; set; }
 
     [BindProperty]
@@ -95,7 +98,7 @@ public class AnimatorModel : PageModel
         {
             var narudzba = await UcitajNarudzbuZaUredivanjeAsync(id.Value);
 
-            if (narudzba is not null && narudzba.Status == "Spreman za naplatu")
+            if (narudzba is not null && MozeAnimatorUredjivati(narudzba.Status))
             {
                 UcitajPoljaIzNarudzbe(narudzba);
             }
@@ -106,11 +109,14 @@ public class AnimatorModel : PageModel
         }
     }
 
-    public async Task<IActionResult> OnPostAsync(int? id)
+    public async Task<IActionResult> OnPostAsync(int? id, string? akcija)
     {
         await LoadLookupsAsync();
         await LoadAktivniNaloziAsync();
-        ValidirajUnos();
+        var spremiKaoNacrt = string.Equals(akcija, "nacrt", StringComparison.OrdinalIgnoreCase);
+        var statusZaSpremanje = spremiKaoNacrt ? "U izradi" : "Spreman za naplatu";
+
+        ValidirajUnos(spremiKaoNacrt);
 
         if (!ModelState.IsValid)
         {
@@ -122,7 +128,7 @@ public class AnimatorModel : PageModel
         {
             var narudzba = await UcitajNarudzbuZaUredivanjeAsync(id.Value);
 
-            if (narudzba is null || narudzba.Status != "Spreman za naplatu")
+            if (narudzba is null || !MozeAnimatorUredjivati(narudzba.Status))
             {
                 PorukaGreske = "Narudžba se više ne može uređivati jer joj je status promijenjen.";
                 return Page();
@@ -132,8 +138,9 @@ public class AnimatorModel : PageModel
             narudzba.PackageId = PackageId!.Value;
             narudzba.TotalChildren = TotalChildren!.Value;
             narudzba.SocksCount = SocksCount ?? 0;
+            narudzba.KitchenReceiptNumber = OcistiKitchenReceiptNumber(KitchenReceiptNumber);
             narudzba.Note = Note;
-            narudzba.Status = "Spreman za naplatu";
+            narudzba.Status = statusZaSpremanje;
 
             PopuniPovezaneZapise(narudzba);
 
@@ -149,18 +156,28 @@ public class AnimatorModel : PageModel
         var order = new BirthdayOrder
         {
             PackageId = PackageId!.Value,
-            // No login session exists yet; the first selected animator is recorded as the order's author.
-            CreatedByUserId = SelectedAnimatorIds[0],
+            // No login session exists yet; if no animator is selected on draft save,
+            // use the first available active animator as technical order owner.
+            CreatedByUserId = SelectedAnimatorIds.FirstOrDefault() != 0
+                ? SelectedAnimatorIds.First()
+                : DostupniAnimatori.Select(a => a.Id).FirstOrDefault(),
             ReservationLastName = ReservationLastName!.Trim(),
             CelebrantName = string.Empty,
             StartTime = DateTime.Now,
             EndTime = DateTime.Now,
             TotalChildren = TotalChildren!.Value,
             SocksCount = SocksCount ?? 0,
-            Status = "Spreman za naplatu",
+            KitchenReceiptNumber = OcistiKitchenReceiptNumber(KitchenReceiptNumber),
+            Status = statusZaSpremanje,
             Note = Note,
             CreatedAt = DateTime.UtcNow
         };
+
+        if (order.CreatedByUserId == 0)
+        {
+            ModelState.AddModelError(nameof(SelectedAnimatorIds), "Nije moguće spremiti nalog jer nema aktivnih animatora.");
+            return Page();
+        }
 
         PopuniPovezaneZapise(order);
 
@@ -248,9 +265,9 @@ public class AnimatorModel : PageModel
         }
     }
 
-    private void ValidirajUnos()
+    private void ValidirajUnos(bool jeNacrt)
     {
-        if (SelectedAnimatorIds.Count == 0)
+        if (!jeNacrt && SelectedAnimatorIds.Count == 0)
         {
             ModelState.AddModelError(nameof(SelectedAnimatorIds), "Potrebno je odabrati barem jednog animatora.");
         }
@@ -268,6 +285,11 @@ public class AnimatorModel : PageModel
         if (TotalChildren is null || TotalChildren <= 0)
         {
             ModelState.AddModelError(nameof(TotalChildren), "Broj djece je obavezan i mora biti veći od 0.");
+        }
+
+        if (SocksCount is null)
+        {
+            ModelState.AddModelError(nameof(SocksCount), "Broj čarapa je obavezan.");
         }
 
         if (SocksCount < 0)
@@ -343,6 +365,7 @@ public class AnimatorModel : PageModel
         PackageId = null;
         TotalChildren = null;
         SocksCount = null;
+        KitchenReceiptNumber = null;
         HotDogPommesQuantity = null;
         NuggetsPommesQuantity = null;
         VegeMeniQuantity = null;
@@ -377,7 +400,7 @@ public class AnimatorModel : PageModel
         AktivniNalozi = await _db.BirthdayOrders
             .Include(o => o.Package)
             .Include(o => o.OrderAnimators).ThenInclude(a => a.AppUser)
-            .Where(o => o.Status == "Spreman za naplatu")
+            .Where(o => o.Status == "Spreman za naplatu" || o.Status == "U izradi")
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync();
     }
@@ -402,6 +425,7 @@ public class AnimatorModel : PageModel
         PackageId = narudzba.PackageId;
         TotalChildren = narudzba.TotalChildren;
         SocksCount = narudzba.SocksCount;
+        KitchenReceiptNumber = narudzba.KitchenReceiptNumber;
         HotDogPommesQuantity = narudzba.FoodEntries.FirstOrDefault(f => f.FoodType == "Hot dog + pomfrit")?.Quantity ?? 0;
         NuggetsPommesQuantity = narudzba.FoodEntries.FirstOrDefault(f => f.FoodType == "Nuggetsi + pomfrit")?.Quantity ?? 0;
         VegeMeniQuantity = narudzba.FoodEntries.FirstOrDefault(f => f.FoodType == "Vege meni")?.Quantity ?? 0;
@@ -423,5 +447,15 @@ public class AnimatorModel : PageModel
 
         SelectedExtraOptions = narudzba.ExtraOptionEntries.Select(e => e.Name).ToList();
         Note = narudzba.Note;
+    }
+
+    private static bool MozeAnimatorUredjivati(string? status)
+    {
+        return status == "U izradi" || status == "Spreman za naplatu";
+    }
+
+    private static string? OcistiKitchenReceiptNumber(string? vrijednost)
+    {
+        return string.IsNullOrWhiteSpace(vrijednost) ? null : vrijednost.Trim();
     }
 }

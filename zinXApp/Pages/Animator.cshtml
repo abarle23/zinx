@@ -91,6 +91,10 @@
                 <legend>Hrana</legend>
                 <div class="form-grid">
                     <div>
+                        <label asp-for="KitchenReceiptNumber" class="form-label">Broj kuhinjskog računa</label>
+                        <input asp-for="KitchenReceiptNumber" class="form-control" />
+                    </div>
+                    <div>
                         <label asp-for="HotDogPommesQuantity" class="form-label">Hot dog + pomfrit</label>
                         <input asp-for="HotDogPommesQuantity" type="number" min="0" class="form-control" />
                         <span asp-validation-for="HotDogPommesQuantity" class="text-danger"></span>
@@ -186,7 +190,10 @@
                 <textarea asp-for="Note" class="form-control" rows="3"></textarea>
             </div>
 
-            <button type="submit" class="btn action-button w-100">@(Model.EditingOrderId.HasValue ? "Spremi izmjene" : "Spremi narudžbu")</button>
+            <div class="d-grid gap-2 d-md-flex">
+                <button type="submit" name="akcija" value="nacrt" class="btn action-button action-button--outline flex-grow-1">Spremi kao nacrt</button>
+                <button type="submit" name="akcija" value="naplata" class="btn action-button flex-grow-1">Spremi za naplatu</button>
+            </div>
         </form>
     </div>
 
@@ -211,7 +218,7 @@
                         <div class="fw-semibold">@nalog.ReservationLastName</div>
                         <div class="small text-muted">@nalog.Package?.Name</div>
                         <div class="small text-muted mb-2">@(string.IsNullOrWhiteSpace(animatoriNaloga) ? "—" : animatoriNaloga)</div>
-                        <span class="status-badge status-badge--spreman">@nalog.Status</span>
+                        <span class="status-badge @(nalog.Status == "U izradi" ? "status-badge--izradi" : "status-badge--spreman")">@nalog.Status</span>
                         <a asp-page="/Animator" asp-route-id="@nalog.Id" class="btn action-button action-button--outline w-100 mt-2">Uredi nalog</a>
                     </div>
                 }

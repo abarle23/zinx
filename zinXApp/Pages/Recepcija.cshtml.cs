@@ -28,6 +28,9 @@ public class RecepcijaModel : PageModel
     public int? EditSocksCount { get; set; }
 
     [BindProperty]
+    public string? EditKitchenReceiptNumber { get; set; }
+
+    [BindProperty]
     public int? EditHotDogPommesQuantity { get; set; }
 
     [BindProperty]
@@ -131,8 +134,8 @@ public class RecepcijaModel : PageModel
 
         narudzba.TotalChildren = EditTotalChildren!.Value;
         narudzba.SocksCount = EditSocksCount ?? 0;
+        narudzba.KitchenReceiptNumber = OcistiKitchenReceiptNumber(EditKitchenReceiptNumber);
         narudzba.Note = EditNote;
-        narudzba.Status = "U naplati";
 
         narudzba.FoodEntries.Clear();
 
@@ -290,6 +293,7 @@ public class RecepcijaModel : PageModel
     {
         EditTotalChildren = narudzba.TotalChildren;
         EditSocksCount = narudzba.SocksCount;
+        EditKitchenReceiptNumber = narudzba.KitchenReceiptNumber;
         EditHotDogPommesQuantity = narudzba.FoodEntries.FirstOrDefault(f => f.FoodType == "Hot dog + pomfrit")?.Quantity ?? 0;
         EditNuggetsPommesQuantity = narudzba.FoodEntries.FirstOrDefault(f => f.FoodType == "Nuggetsi + pomfrit")?.Quantity ?? 0;
         EditVegeMeniQuantity = narudzba.FoodEntries.FirstOrDefault(f => f.FoodType == "Vege meni")?.Quantity ?? 0;
@@ -325,6 +329,11 @@ public class RecepcijaModel : PageModel
             .Include(o => o.ExtraOptionEntries)
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync();
+    }
+
+    private static string? OcistiKitchenReceiptNumber(string? vrijednost)
+    {
+        return string.IsNullOrWhiteSpace(vrijednost) ? null : vrijednost.Trim();
     }
 }
 
