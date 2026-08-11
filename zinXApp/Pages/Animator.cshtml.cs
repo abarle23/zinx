@@ -19,6 +19,9 @@ public class AnimatorModel : PageModel
     public List<int> SelectedAnimatorIds { get; set; } = new();
 
     [BindProperty]
+    public string? ReservationLastName { get; set; }
+
+    [BindProperty]
     public int? PackageId { get; set; }
 
     [BindProperty]
@@ -37,16 +40,22 @@ public class AnimatorModel : PageModel
     public int? VegeMeniQuantity { get; set; }
 
     [BindProperty]
-    public string? CakeType { get; set; }
+    public int? RodjendanskaTortaQuantity { get; set; }
 
     [BindProperty]
-    public bool CakeIsFree { get; set; }
+    public int? RodjendanskaTortaFreeQuantity { get; set; }
+
+    [BindProperty]
+    public int? CokoladnaTortaQuantity { get; set; }
+
+    [BindProperty]
+    public int? CokoladnaTortaFreeQuantity { get; set; }
 
     [BindProperty]
     public int? ExtraCelebrantCount { get; set; }
 
     [BindProperty]
-    public bool ExtraCelebrantIsCharged { get; set; }
+    public bool ExtraCelebrantIsNotCharged { get; set; }
 
     [BindProperty]
     public int? ExtraAnimatorCount { get; set; }
@@ -55,7 +64,7 @@ public class AnimatorModel : PageModel
     public decimal? ExtraAnimatorHours { get; set; }
 
     [BindProperty]
-    public bool ExtraAnimatorIsCharged { get; set; }
+    public bool ExtraAnimatorIsNotCharged { get; set; }
 
     [BindProperty]
     public string? Note { get; set; }
@@ -68,23 +77,72 @@ public class AnimatorModel : PageModel
         "Šampanjac", "Pinjata", "Maskota", "Fotograf", "Prskalice"
     };
 
+    public int? EditingOrderId { get; set; }
     public string? PorukaUspjeha { get; set; }
+    public string? PorukaGreske { get; set; }
+    public string PrijavljeniKorisnik { get; set; } = "Petra Horvat";
 
     public List<AppUser> DostupniAnimatori { get; set; } = new();
     public List<Package> DostupniPaketi { get; set; } = new();
+    public List<BirthdayOrder> AktivniNalozi { get; set; } = new();
 
-    public async Task OnGetAsync()
+    public async Task OnGetAsync(int? id)
     {
         await LoadLookupsAsync();
+        await LoadAktivniNaloziAsync();
+
+        if (id.HasValue)
+        {
+            var narudzba = await UcitajNarudzbuZaUredivanjeAsync(id.Value);
+
+            if (narudzba is not null && narudzba.Status == "Spreman za naplatu")
+            {
+                UcitajPoljaIzNarudzbe(narudzba);
+            }
+            else
+            {
+                PorukaGreske = "Narudžba se više ne može uređivati jer joj je status promijenjen.";
+            }
+        }
     }
 
-    public async Task<IActionResult> OnPostAsync()
+    public async Task<IActionResult> OnPostAsync(int? id)
     {
         await LoadLookupsAsync();
+        await LoadAktivniNaloziAsync();
         ValidirajUnos();
 
         if (!ModelState.IsValid)
         {
+            EditingOrderId = id;
+            return Page();
+        }
+
+        if (id.HasValue)
+        {
+            var narudzba = await UcitajNarudzbuZaUredivanjeAsync(id.Value);
+
+            if (narudzba is null || narudzba.Status != "Spreman za naplatu")
+            {
+                PorukaGreske = "Narudžba se više ne može uređivati jer joj je status promijenjen.";
+                return Page();
+            }
+
+            narudzba.ReservationLastName = ReservationLastName!.Trim();
+            narudzba.PackageId = PackageId!.Value;
+            narudzba.TotalChildren = TotalChildren!.Value;
+            narudzba.SocksCount = SocksCount ?? 0;
+            narudzba.Note = Note;
+            narudzba.Status = "Spreman za naplatu";
+
+            PopuniPovezaneZapise(narudzba);
+
+            await _db.SaveChangesAsync();
+            await LoadAktivniNaloziAsync();
+
+            EditingOrderId = narudzba.Id;
+            PorukaUspjeha = "Narudžba je uspješno ažurirana.";
+
             return Page();
         }
 
@@ -93,21 +151,39 @@ public class AnimatorModel : PageModel
             PackageId = PackageId!.Value,
             // No login session exists yet; the first selected animator is recorded as the order's author.
             CreatedByUserId = SelectedAnimatorIds[0],
-            ReservationLastName = string.Empty,
+            ReservationLastName = ReservationLastName!.Trim(),
             CelebrantName = string.Empty,
             StartTime = DateTime.Now,
             EndTime = DateTime.Now,
             TotalChildren = TotalChildren!.Value,
             SocksCount = SocksCount ?? 0,
-            Status = "U izradi",
+            Status = "Spreman za naplatu",
             Note = Note,
             CreatedAt = DateTime.UtcNow
         };
 
+        PopuniPovezaneZapise(order);
+
+        _db.BirthdayOrders.Add(order);
+        await _db.SaveChangesAsync();
+        await LoadAktivniNaloziAsync();
+
+        PorukaUspjeha = "Narudžba rođendana je uspješno spremljena.";
+        ModelState.Clear();
+        PonistiFormu();
+
+        return Page();
+    }
+
+    private void PopuniPovezaneZapise(BirthdayOrder order)
+    {
+        order.OrderAnimators.Clear();
         foreach (var animatorId in SelectedAnimatorIds.Distinct())
         {
             order.OrderAnimators.Add(new OrderAnimator { AppUserId = animatorId });
         }
+
+        order.FoodEntries.Clear();
 
         if ((HotDogPommesQuantity ?? 0) > 0)
         {
@@ -124,40 +200,52 @@ public class AnimatorModel : PageModel
             order.FoodEntries.Add(new FoodEntry { FoodType = "Vege meni", Quantity = VegeMeniQuantity!.Value, UnitPrice = 0m });
         }
 
-        if (!string.IsNullOrWhiteSpace(CakeType))
+        order.CakeEntries.Clear();
+
+        if ((RodjendanskaTortaQuantity ?? 0) > 0)
         {
-            order.CakeEntries.Add(new CakeEntry { CakeType = CakeType, Quantity = 1, IsFree = CakeIsFree, UnitPrice = 0m });
+            order.CakeEntries.Add(new CakeEntry
+            {
+                CakeType = "Rođendanska",
+                Quantity = RodjendanskaTortaQuantity!.Value,
+                FreeQuantity = RodjendanskaTortaFreeQuantity ?? 0,
+                IsFree = (RodjendanskaTortaFreeQuantity ?? 0) > 0,
+                UnitPrice = 0m
+            });
         }
 
-        if ((ExtraCelebrantCount ?? 0) > 0)
+        if ((CokoladnaTortaQuantity ?? 0) > 0)
         {
-            order.ExtraCelebrant = new ExtraCelebrant { Quantity = ExtraCelebrantCount!.Value, IsCharged = ExtraCelebrantIsCharged, UnitPrice = 0m };
+            order.CakeEntries.Add(new CakeEntry
+            {
+                CakeType = "Čokoladna",
+                Quantity = CokoladnaTortaQuantity!.Value,
+                FreeQuantity = CokoladnaTortaFreeQuantity ?? 0,
+                IsFree = (CokoladnaTortaFreeQuantity ?? 0) > 0,
+                UnitPrice = 0m
+            });
         }
 
-        if ((ExtraAnimatorCount ?? 0) > 0)
-        {
-            order.ExtraAnimator = new ExtraAnimator
+        order.ExtraCelebrant = (ExtraCelebrantCount ?? 0) > 0
+            ? new ExtraCelebrant { Quantity = ExtraCelebrantCount!.Value, IsCharged = !ExtraCelebrantIsNotCharged, UnitPrice = 0m }
+            : null;
+
+        order.ExtraAnimator = (ExtraAnimatorCount ?? 0) > 0
+            ? new ExtraAnimator
             {
                 Quantity = ExtraAnimatorCount!.Value,
                 Hours = ExtraAnimatorHours ?? 0m,
-                IsCharged = ExtraAnimatorIsCharged,
+                IsCharged = !ExtraAnimatorIsNotCharged,
                 HourlyRate = 0m
-            };
-        }
+            }
+            : null;
+
+        order.ExtraOptionEntries.Clear();
 
         foreach (var opcija in SelectedExtraOptions.Where(o => DostupneDodatneOpcije.Contains(o)).Distinct())
         {
             order.ExtraOptionEntries.Add(new ExtraOptionEntry { Name = opcija, Price = 0m, IsSelected = true });
         }
-
-        _db.BirthdayOrders.Add(order);
-        await _db.SaveChangesAsync();
-
-        PorukaUspjeha = "Narudžba rođendana je uspješno spremljena.";
-        ModelState.Clear();
-        PonistiFormu();
-
-        return Page();
     }
 
     private void ValidirajUnos()
@@ -165,6 +253,11 @@ public class AnimatorModel : PageModel
         if (SelectedAnimatorIds.Count == 0)
         {
             ModelState.AddModelError(nameof(SelectedAnimatorIds), "Potrebno je odabrati barem jednog animatora.");
+        }
+
+        if (string.IsNullOrWhiteSpace(ReservationLastName))
+        {
+            ModelState.AddModelError(nameof(ReservationLastName), "Prezime rezervacije je obavezno.");
         }
 
         if (PackageId is null || PackageId <= 0)
@@ -197,6 +290,36 @@ public class AnimatorModel : PageModel
             ModelState.AddModelError(nameof(VegeMeniQuantity), "Količina ne smije biti negativna.");
         }
 
+        if (RodjendanskaTortaQuantity < 0)
+        {
+            ModelState.AddModelError(nameof(RodjendanskaTortaQuantity), "Količina ne smije biti negativna.");
+        }
+
+        if (CokoladnaTortaQuantity < 0)
+        {
+            ModelState.AddModelError(nameof(CokoladnaTortaQuantity), "Količina ne smije biti negativna.");
+        }
+
+        if (RodjendanskaTortaFreeQuantity < 0)
+        {
+            ModelState.AddModelError(nameof(RodjendanskaTortaFreeQuantity), "Količina ne smije biti negativna.");
+        }
+
+        if (CokoladnaTortaFreeQuantity < 0)
+        {
+            ModelState.AddModelError(nameof(CokoladnaTortaFreeQuantity), "Količina ne smije biti negativna.");
+        }
+
+        if ((RodjendanskaTortaFreeQuantity ?? 0) > (RodjendanskaTortaQuantity ?? 0))
+        {
+            ModelState.AddModelError(nameof(RodjendanskaTortaFreeQuantity), "Besplatna količina ne smije biti veća od ukupne količine.");
+        }
+
+        if ((CokoladnaTortaFreeQuantity ?? 0) > (CokoladnaTortaQuantity ?? 0))
+        {
+            ModelState.AddModelError(nameof(CokoladnaTortaFreeQuantity), "Besplatna količina ne smije biti veća od ukupne količine.");
+        }
+
         if (ExtraCelebrantCount < 0)
         {
             ModelState.AddModelError(nameof(ExtraCelebrantCount), "Broj slavljenika ne smije biti negativan.");
@@ -216,19 +339,22 @@ public class AnimatorModel : PageModel
     private void PonistiFormu()
     {
         SelectedAnimatorIds = new List<int>();
+        ReservationLastName = null;
         PackageId = null;
         TotalChildren = null;
         SocksCount = null;
         HotDogPommesQuantity = null;
         NuggetsPommesQuantity = null;
         VegeMeniQuantity = null;
-        CakeType = null;
-        CakeIsFree = false;
+        RodjendanskaTortaQuantity = null;
+        CokoladnaTortaQuantity = null;
+        RodjendanskaTortaFreeQuantity = null;
+        CokoladnaTortaFreeQuantity = null;
         ExtraCelebrantCount = null;
-        ExtraCelebrantIsCharged = false;
+        ExtraCelebrantIsNotCharged = false;
         ExtraAnimatorCount = null;
         ExtraAnimatorHours = null;
-        ExtraAnimatorIsCharged = false;
+        ExtraAnimatorIsNotCharged = false;
         Note = null;
         SelectedExtraOptions = new List<string>();
     }
@@ -244,5 +370,58 @@ public class AnimatorModel : PageModel
             .Where(p => p.IsActive)
             .OrderBy(p => p.Name)
             .ToListAsync();
+    }
+
+    private async Task LoadAktivniNaloziAsync()
+    {
+        AktivniNalozi = await _db.BirthdayOrders
+            .Include(o => o.Package)
+            .Include(o => o.OrderAnimators).ThenInclude(a => a.AppUser)
+            .Where(o => o.Status == "Spreman za naplatu")
+            .OrderByDescending(o => o.CreatedAt)
+            .ToListAsync();
+    }
+
+    private async Task<BirthdayOrder?> UcitajNarudzbuZaUredivanjeAsync(int id)
+    {
+        return await _db.BirthdayOrders
+            .Include(o => o.OrderAnimators)
+            .Include(o => o.FoodEntries)
+            .Include(o => o.CakeEntries)
+            .Include(o => o.ExtraCelebrant)
+            .Include(o => o.ExtraAnimator)
+            .Include(o => o.ExtraOptionEntries)
+            .FirstOrDefaultAsync(o => o.Id == id);
+    }
+
+    private void UcitajPoljaIzNarudzbe(BirthdayOrder narudzba)
+    {
+        EditingOrderId = narudzba.Id;
+        SelectedAnimatorIds = narudzba.OrderAnimators.Select(a => a.AppUserId).ToList();
+        ReservationLastName = narudzba.ReservationLastName;
+        PackageId = narudzba.PackageId;
+        TotalChildren = narudzba.TotalChildren;
+        SocksCount = narudzba.SocksCount;
+        HotDogPommesQuantity = narudzba.FoodEntries.FirstOrDefault(f => f.FoodType == "Hot dog + pomfrit")?.Quantity ?? 0;
+        NuggetsPommesQuantity = narudzba.FoodEntries.FirstOrDefault(f => f.FoodType == "Nuggetsi + pomfrit")?.Quantity ?? 0;
+        VegeMeniQuantity = narudzba.FoodEntries.FirstOrDefault(f => f.FoodType == "Vege meni")?.Quantity ?? 0;
+
+        var rodjendanska = narudzba.CakeEntries.FirstOrDefault(c => c.CakeType == "Rođendanska");
+        RodjendanskaTortaQuantity = rodjendanska?.Quantity ?? 0;
+        RodjendanskaTortaFreeQuantity = rodjendanska?.FreeQuantity ?? 0;
+
+        var cokoladna = narudzba.CakeEntries.FirstOrDefault(c => c.CakeType == "Čokoladna");
+        CokoladnaTortaQuantity = cokoladna?.Quantity ?? 0;
+        CokoladnaTortaFreeQuantity = cokoladna?.FreeQuantity ?? 0;
+
+        ExtraCelebrantCount = narudzba.ExtraCelebrant?.Quantity ?? 0;
+        ExtraCelebrantIsNotCharged = narudzba.ExtraCelebrant is not null && !narudzba.ExtraCelebrant.IsCharged;
+
+        ExtraAnimatorCount = narudzba.ExtraAnimator?.Quantity ?? 0;
+        ExtraAnimatorHours = narudzba.ExtraAnimator?.Hours ?? 0m;
+        ExtraAnimatorIsNotCharged = narudzba.ExtraAnimator is not null && !narudzba.ExtraAnimator.IsCharged;
+
+        SelectedExtraOptions = narudzba.ExtraOptionEntries.Select(e => e.Name).ToList();
+        Note = narudzba.Note;
     }
 }

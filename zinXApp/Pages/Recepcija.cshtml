@@ -1,10 +1,254 @@
-@page
+@page "{id:int?}"
 @model RecepcijaModel
 @{
     ViewData["Title"] = "Recepcija";
+    ViewData["UseAppShell"] = true;
+    ViewData["NavLabel"] = "Nalozi";
+    ViewData["RoleBadge"] = "Recepcija";
+    ViewData["UserLabel"] = "Prijavljena recepcija: " + Model.PrijavljenaRecepcija;
 }
 
-<div class="text-center">
-    <h1 class="display-5">Recepcija</h1>
-    <p>Ovo je početna stranica za ulogu Recepcija.</p>
+<div class="dashboard-grid dashboard-grid--three">
+    <div class="dashboard-card">
+        <h1 class="h5 mb-3">Narudžbe</h1>
+
+        @if (Model.Narudzbe.Count == 0)
+        {
+            <p class="text-muted small">Trenutno nema unesenih narudžbi.</p>
+        }
+        else
+        {
+            <div class="order-mini-list">
+                @foreach (var narudzba in Model.Narudzbe)
+                {
+                    <a asp-page="/Recepcija" asp-route-id="@narudzba.Id"
+                       class="order-mini-card order-mini-card-link @(Model.OdabranaNarudzba?.Id == narudzba.Id ? "order-mini-card--active" : "")">
+                        <div class="fw-semibold">#@narudzba.Id · @narudzba.ReservationLastName</div>
+                        <div class="small text-muted">@narudzba.Package?.Name</div>
+                        <span class="status-badge @(narudzba.Status == "U naplati" ? "status-badge--naplati" : "status-badge--spreman")">@narudzba.Status</span>
+                    </a>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="dashboard-card">
+        @if (Model.OdabranaNarudzba is null)
+        {
+            <p class="text-muted">Odaberite narudžbu s popisa za prikaz detalja.</p>
+        }
+        else
+        {
+            var narudzba = Model.OdabranaNarudzba;
+            var animatori = string.Join(", ", narudzba.OrderAnimators
+                .Where(a => a.AppUser is not null)
+                .Select(a => $"{a.AppUser!.FirstName} {a.AppUser!.LastName}"));
+            var ukupnoObroka = narudzba.FoodEntries.Sum(f => f.Quantity);
+            var tortaOpis = string.Join(", ", narudzba.CakeEntries.Select(c => $"{c.CakeType} torta: {c.Quantity}{(c.FreeQuantity > 0 ? $" ({c.FreeQuantity} besplatno)" : "")}"));
+            var dodatneOpcije = string.Join(", ", narudzba.ExtraOptionEntries.Select(e => e.Name));
+
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="h5 mb-0">Detalji narudžbe #@narudzba.Id</h2>
+                <span class="status-badge @(narudzba.Status == "U naplati" ? "status-badge--naplati" : "status-badge--spreman")">@narudzba.Status</span>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Model.PorukaUspjeha))
+            {
+                <div class="alert alert-success" role="alert">
+                    @Model.PorukaUspjeha
+                </div>
+            }
+
+            @if (narudzba.Status == "Spreman za naplatu")
+            {
+                <form method="post" asp-page-handler="Otvori" asp-route-id="@narudzba.Id" class="mb-3">
+                    <button type="submit" class="btn action-button">Otvori nalog</button>
+                </form>
+            }
+
+            <dl class="row mb-3">
+                <dt class="col-sm-4">Prezime rezervacije</dt>
+                <dd class="col-sm-8">@narudzba.ReservationLastName</dd>
+
+                <dt class="col-sm-4">Animatori</dt>
+                <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(animatori) ? "—" : animatori)</dd>
+
+                <dt class="col-sm-4">Paket</dt>
+                <dd class="col-sm-8">@narudzba.Package?.Name</dd>
+
+                <dt class="col-sm-4">Broj djece</dt>
+                <dd class="col-sm-8">@narudzba.TotalChildren</dd>
+
+                <dt class="col-sm-4">Broj čarapa</dt>
+                <dd class="col-sm-8">@narudzba.SocksCount</dd>
+
+                <dt class="col-sm-4">Broj porcija hrane</dt>
+                <dd class="col-sm-8">@ukupnoObroka</dd>
+
+                @if (!string.IsNullOrWhiteSpace(tortaOpis))
+                {
+                    <dt class="col-sm-4">Torta</dt>
+                    <dd class="col-sm-8">@tortaOpis</dd>
+                }
+
+                @if (narudzba.ExtraCelebrant is not null)
+                {
+                    <dt class="col-sm-4">Dodatni slavljenici</dt>
+                    <dd class="col-sm-8">@narudzba.ExtraCelebrant.Quantity</dd>
+                }
+
+                @if (narudzba.ExtraAnimator is not null)
+                {
+                    <dt class="col-sm-4">Dodatni animatori</dt>
+                    <dd class="col-sm-8">@narudzba.ExtraAnimator.Quantity (@narudzba.ExtraAnimator.Hours h)</dd>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(dodatneOpcije))
+                {
+                    <dt class="col-sm-4">Dodatne opcije</dt>
+                    <dd class="col-sm-8">@dodatneOpcije</dd>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(narudzba.Note))
+                {
+                    <dt class="col-sm-4">Napomena</dt>
+                    <dd class="col-sm-8">@narudzba.Note</dd>
+                }
+            </dl>
+
+            @if (!Model.PrikaziObrazacUredivanja)
+            {
+                <a asp-page="/Recepcija" asp-route-id="@narudzba.Id" asp-route-prikaziUredi="true" class="btn action-button action-button--outline">Uredi podatke</a>
+            }
+            else
+            {
+            <form method="post" asp-page-handler="SpremiIzmjene" asp-route-id="@narudzba.Id">
+                <div asp-validation-summary="All" class="text-danger mb-2"></div>
+
+                <div class="form-grid mb-3">
+                    <div>
+                        <label asp-for="EditTotalChildren" class="form-label">Broj djece</label>
+                        <input asp-for="EditTotalChildren" type="number" min="0" class="form-control" />
+                        <span asp-validation-for="EditTotalChildren" class="text-danger"></span>
+                    </div>
+                    <div>
+                        <label asp-for="EditSocksCount" class="form-label">Broj čarapa</label>
+                        <input asp-for="EditSocksCount" type="number" min="0" class="form-control" />
+                        <span asp-validation-for="EditSocksCount" class="text-danger"></span>
+                    </div>
+                </div>
+
+                <fieldset class="mb-3">
+                    <legend>Hrana</legend>
+                    <div class="form-grid">
+                        <div>
+                            <label asp-for="EditHotDogPommesQuantity" class="form-label">Hot dog + pomfrit</label>
+                            <input asp-for="EditHotDogPommesQuantity" type="number" min="0" class="form-control" />
+                            <span asp-validation-for="EditHotDogPommesQuantity" class="text-danger"></span>
+                        </div>
+                        <div>
+                            <label asp-for="EditNuggetsPommesQuantity" class="form-label">Nuggetsi + pomfrit</label>
+                            <input asp-for="EditNuggetsPommesQuantity" type="number" min="0" class="form-control" />
+                            <span asp-validation-for="EditNuggetsPommesQuantity" class="text-danger"></span>
+                        </div>
+                        <div>
+                            <label asp-for="EditVegeMeniQuantity" class="form-label">Vege meni</label>
+                            <input asp-for="EditVegeMeniQuantity" type="number" min="0" class="form-control" />
+                            <span asp-validation-for="EditVegeMeniQuantity" class="text-danger"></span>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="mb-3">
+                    <legend>Torte</legend>
+                    <div class="form-grid">
+                        <div>
+                            <label asp-for="EditRodjendanskaTortaQuantity" class="form-label">Rođendanska - ukupno</label>
+                            <input asp-for="EditRodjendanskaTortaQuantity" type="number" min="0" class="form-control" />
+                            <span asp-validation-for="EditRodjendanskaTortaQuantity" class="text-danger"></span>
+                        </div>
+                        <div>
+                            <label asp-for="EditRodjendanskaTortaFreeQuantity" class="form-label">Rođendanska - besplatno</label>
+                            <input asp-for="EditRodjendanskaTortaFreeQuantity" type="number" min="0" class="form-control" />
+                            <span asp-validation-for="EditRodjendanskaTortaFreeQuantity" class="text-danger"></span>
+                        </div>
+                        <div>
+                            <label asp-for="EditCokoladnaTortaQuantity" class="form-label">Čokoladna - ukupno</label>
+                            <input asp-for="EditCokoladnaTortaQuantity" type="number" min="0" class="form-control" />
+                            <span asp-validation-for="EditCokoladnaTortaQuantity" class="text-danger"></span>
+                        </div>
+                        <div>
+                            <label asp-for="EditCokoladnaTortaFreeQuantity" class="form-label">Čokoladna - besplatno</label>
+                            <input asp-for="EditCokoladnaTortaFreeQuantity" type="number" min="0" class="form-control" />
+                            <span asp-validation-for="EditCokoladnaTortaFreeQuantity" class="text-danger"></span>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="mb-3">
+                    <legend>Dodatne stavke</legend>
+                    <div class="form-grid">
+                        <div>
+                            <label asp-for="EditExtraCelebrantCount" class="form-label">Dodatni slavljenici - broj</label>
+                            <input asp-for="EditExtraCelebrantCount" type="number" min="0" class="form-control" />
+                            <span asp-validation-for="EditExtraCelebrantCount" class="text-danger"></span>
+                        </div>
+                        <div class="d-flex align-items-end">
+                            <div class="form-check">
+                                <input asp-for="EditExtraCelebrantIsNotCharged" class="form-check-input" />
+                                <label asp-for="EditExtraCelebrantIsNotCharged" class="form-check-label">Slavljenik se ne naplaćuje</label>
+                            </div>
+                        </div>
+                        <div>
+                            <label asp-for="EditExtraAnimatorCount" class="form-label">Dodatni animatori - broj</label>
+                            <input asp-for="EditExtraAnimatorCount" type="number" min="0" class="form-control" />
+                            <span asp-validation-for="EditExtraAnimatorCount" class="text-danger"></span>
+                        </div>
+                        <div>
+                            <label asp-for="EditExtraAnimatorHours" class="form-label">Dodatni animatori - sati</label>
+                            <input asp-for="EditExtraAnimatorHours" type="number" min="0" step="0.5" class="form-control" />
+                            <span asp-validation-for="EditExtraAnimatorHours" class="text-danger"></span>
+                        </div>
+                        <div class="d-flex align-items-end">
+                            <div class="form-check">
+                                <input asp-for="EditExtraAnimatorIsNotCharged" class="form-check-input" />
+                                <label asp-for="EditExtraAnimatorIsNotCharged" class="form-check-label">Animator se ne naplaćuje</label>
+                            </div>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="mb-3">
+                    <legend>Dodatne opcije</legend>
+                    <div class="checkbox-list">
+                        @foreach (var opcija in AnimatorModel.DostupneDodatneOpcije)
+                        {
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="EditSelectedExtraOptions" value="@opcija" id="edit-opcija-@opcija"
+                                       checked="@(Model.EditSelectedExtraOptions.Contains(opcija))" />
+                                <label class="form-check-label" for="edit-opcija-@opcija">@opcija</label>
+                            </div>
+                        }
+                    </div>
+                </fieldset>
+
+                <div class="mb-3">
+                    <label asp-for="EditNote" class="form-label">Napomena</label>
+                    <textarea asp-for="EditNote" class="form-control" rows="3"></textarea>
+                </div>
+
+                <button type="submit" class="btn action-button">Spremi izmjene</button>
+            </form>
+            }
+        }
+    </div>
+
+    <div class="dashboard-card">
+        <h2 class="h5 mb-2">Izračun naplate</h2>
+        <p class="text-muted small">Izračun će biti dodan u sljedećem koraku.</p>
+    </div>
 </div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

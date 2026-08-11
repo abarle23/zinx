@@ -5,36 +5,44 @@
 }
 
 <div class="login-page">
-    <div class="login-card">
-        <h1 class="h3 mb-2 text-center">Prijava u sustav</h1>
-        <p class="text-muted text-center mb-4">Odaberite ulogu i unesite četveroznamenkasti PIN.</p>
+    <div class="login-shell">
+        <div class="login-welcome">
+            <h1>zinX</h1>
+            <p class="login-welcome-subtitle">Digitalni rođendanski nalozi</p>
+            <p class="login-welcome-text">Dobrodošli! Odaberite svoju ulogu i unesite PIN kako biste nastavili s radom.</p>
+        </div>
 
-        <form method="post" novalidate>
-            <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+        <div class="login-card">
+            <h2 class="h4 mb-2 text-center">Prijava u sustav</h2>
+            <p class="text-muted text-center mb-4">Odaberite ulogu i unesite četveroznamenkasti PIN.</p>
 
-            <fieldset class="mb-3">
-                <legend class="form-label mb-2">Uloga</legend>
-                <div class="role-options">
-                    <input asp-for="OdabranaUloga" type="radio" id="uloga-animator" value="Animator" class="role-input" />
-                    <label for="uloga-animator" class="role-option">Animator</label>
+            <form method="post" novalidate>
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
 
-                    <input asp-for="OdabranaUloga" type="radio" id="uloga-recepcija" value="Recepcija" class="role-input" />
-                    <label for="uloga-recepcija" class="role-option">Recepcija</label>
+                <fieldset class="mb-3">
+                    <legend class="form-label mb-2">Uloga</legend>
+                    <div class="role-options">
+                        <input asp-for="OdabranaUloga" type="radio" id="uloga-animator" value="Animator" class="role-input" />
+                        <label for="uloga-animator" class="role-option">Animator</label>
 
-                    <input asp-for="OdabranaUloga" type="radio" id="uloga-administrator" value="Administrator" class="role-input" />
-                    <label for="uloga-administrator" class="role-option">Administrator</label>
+                        <input asp-for="OdabranaUloga" type="radio" id="uloga-recepcija" value="Recepcija" class="role-input" />
+                        <label for="uloga-recepcija" class="role-option">Recepcija</label>
+
+                        <input asp-for="OdabranaUloga" type="radio" id="uloga-administrator" value="Administrator" class="role-input" />
+                        <label for="uloga-administrator" class="role-option">Administrator</label>
+                    </div>
+                    <span asp-validation-for="OdabranaUloga" class="text-danger"></span>
+                </fieldset>
+
+                <div class="mb-3">
+                    <label asp-for="Pin" class="form-label">PIN</label>
+                    <input asp-for="Pin" class="form-control" maxlength="4" inputmode="numeric" autocomplete="off" />
+                    <span asp-validation-for="Pin" class="text-danger"></span>
                 </div>
-                <span asp-validation-for="OdabranaUloga" class="text-danger"></span>
-            </fieldset>
 
-            <div class="mb-3">
-                <label asp-for="Pin" class="form-label">PIN</label>
-                <input asp-for="Pin" class="form-control" maxlength="4" inputmode="numeric" autocomplete="off" />
-                <span asp-validation-for="Pin" class="text-danger"></span>
-            </div>
-
-            <button type="submit" class="btn btn-primary w-100">Prijavi se</button>
-        </form>
+                <button type="submit" class="btn btn-primary w-100">Prijavi se</button>
+            </form>
+        </div>
     </div>
 </div>
 

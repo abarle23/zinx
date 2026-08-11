@@ -9,6 +9,7 @@ public class CakeEntry
 
     public string CakeType { get; set; } = string.Empty;
     public int Quantity { get; set; }
+    public int FreeQuantity { get; set; }
     public bool IsFree { get; set; }
     public decimal UnitPrice { get; set; }
 }

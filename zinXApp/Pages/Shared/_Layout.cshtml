@@ -10,24 +10,48 @@
     <link rel="stylesheet" href="~/zinXApp.styles.css" asp-append-version="true" />
 </head>
 <body>
-    <header>
-        <nav class="navbar navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container">
-                <a class="navbar-brand" asp-area="" asp-page="/Index">zinX</a>
+    @if (ViewData["UseAppShell"] is true)
+    {
+        <div class="app-shell">
+            <aside class="app-sidebar">
+                <div class="app-sidebar-brand">zinX</div>
+                <nav class="app-sidebar-nav">
+                    <span class="app-sidebar-nav-item">@ViewData["NavLabel"]</span>
+                </nav>
+                <div class="app-sidebar-role">@ViewData["RoleBadge"]</div>
+            </aside>
+            <div class="app-main">
+                <header class="app-topbar">
+                    <span class="app-topbar-user">@ViewData["UserLabel"]</span>
+                    <a asp-area="" asp-page="/Index" class="btn-logout">Odjava</a>
+                </header>
+                <main role="main" class="app-content">
+                    @RenderBody()
+                </main>
             </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
-
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - zinX
         </div>
-    </footer>
+    }
+    else
+    {
+        <header>
+            <nav class="navbar navbar-light bg-white border-bottom box-shadow mb-3">
+                <div class="container d-flex justify-content-between align-items-center">
+                    <a class="navbar-brand" asp-area="" asp-page="/Index">zinX</a>
+                </div>
+            </nav>
+        </header>
+        <div class="container">
+            <main role="main" class="pb-3">
+                @RenderBody()
+            </main>
+        </div>
+
+        <footer class="border-top footer text-muted">
+            <div class="container">
+                &copy; 2026 - zinX
+            </div>
+        </footer>
+    }
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
