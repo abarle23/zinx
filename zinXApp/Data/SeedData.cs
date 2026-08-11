@@ -28,6 +28,22 @@ public static class SeedData
             },
             new AppUser
             {
+                FirstName = "Petra",
+                LastName = "Horvat",
+                Role = "Animator",
+                PinHash = pinHasher.Hash("1112"),
+                IsActive = true
+            },
+            new AppUser
+            {
+                FirstName = "Luka",
+                LastName = "Kovačević",
+                Role = "Animator",
+                PinHash = pinHasher.Hash("1113"),
+                IsActive = true
+            },
+            new AppUser
+            {
                 FirstName = "Iva",
                 LastName = "Recepcionerka",
                 Role = "Recepcija",

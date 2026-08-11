@@ -4,7 +4,214 @@
     ViewData["Title"] = "Animator";
 }
 
-<div class="text-center">
-    <h1 class="display-5">Animator</h1>
-    <p>Ovo je početna stranica za ulogu Animator.</p>
+<div class="content-page">
+    <div class="content-card">
+        <h1 class="h3 mb-2 text-center">Nova narudžba rođendana</h1>
+        <p class="text-muted text-center mb-4">Unesite podatke o rođendanskoj proslavi.</p>
+
+        @if (!string.IsNullOrWhiteSpace(Model.PorukaUspjeha))
+        {
+            <div class="alert alert-success" role="alert">
+                @Model.PorukaUspjeha
+            </div>
+        }
+
+        <form method="post" novalidate>
+            <div asp-validation-summary="All" class="text-danger mb-2"></div>
+
+            <fieldset class="mb-3">
+                <legend class="form-label mb-2">Animatori</legend>
+                <div class="multiselect">
+                    <div class="dropdown">
+                        <button class="multiselect-toggle dropdown-toggle" type="button" id="animatorDropdownToggle"
+                                data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                            <span id="animatorToggleLabel">Odaberite animatore</span>
+                        </button>
+                        <div class="dropdown-menu multiselect-menu p-2" aria-labelledby="animatorDropdownToggle">
+                            @foreach (var animator in Model.DostupniAnimatori)
+                            {
+                                <div class="form-check">
+                                    <input class="form-check-input animator-checkbox" type="checkbox" name="SelectedAnimatorIds" value="@animator.Id" id="animator-@animator.Id"
+                                           data-name="@animator.FirstName @animator.LastName"
+                                           checked="@(Model.SelectedAnimatorIds.Contains(animator.Id))" />
+                                    <label class="form-check-label" for="animator-@animator.Id">@animator.FirstName @animator.LastName</label>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="selected-chips" id="selectedAnimatorsChips"></div>
+                </div>
+            </fieldset>
+
+            <div class="mb-3">
+                <label asp-for="PackageId" class="form-label">Paket</label>
+                <select asp-for="PackageId" class="form-select">
+                    <option value="">Odaberite paket</option>
+                    @foreach (var pkg in Model.DostupniPaketi)
+                    {
+                        <option value="@pkg.Id">@pkg.Name</option>
+                    }
+                </select>
+                <span asp-validation-for="PackageId" class="text-danger"></span>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-sm-6">
+                    <label asp-for="TotalChildren" class="form-label">Broj djece</label>
+                    <input asp-for="TotalChildren" type="number" min="0" class="form-control" />
+                    <span asp-validation-for="TotalChildren" class="text-danger"></span>
+                </div>
+                <div class="col-sm-6">
+                    <label asp-for="SocksCount" class="form-label">Broj čarapa</label>
+                    <input asp-for="SocksCount" type="number" min="0" class="form-control" />
+                    <span asp-validation-for="SocksCount" class="text-danger"></span>
+                </div>
+            </div>
+
+            <fieldset class="mb-3">
+                <legend class="form-label mb-2">Hrana</legend>
+                <div class="row g-3">
+                    <div class="col-sm-4">
+                        <label asp-for="HotDogPommesQuantity" class="form-label">Hot dog + pomfrit</label>
+                        <input asp-for="HotDogPommesQuantity" type="number" min="0" class="form-control" />
+                        <span asp-validation-for="HotDogPommesQuantity" class="text-danger"></span>
+                    </div>
+                    <div class="col-sm-4">
+                        <label asp-for="NuggetsPommesQuantity" class="form-label">Nuggetsi + pomfrit</label>
+                        <input asp-for="NuggetsPommesQuantity" type="number" min="0" class="form-control" />
+                        <span asp-validation-for="NuggetsPommesQuantity" class="text-danger"></span>
+                    </div>
+                    <div class="col-sm-4">
+                        <label asp-for="VegeMeniQuantity" class="form-label">Vege meni</label>
+                        <input asp-for="VegeMeniQuantity" type="number" min="0" class="form-control" />
+                        <span asp-validation-for="VegeMeniQuantity" class="text-danger"></span>
+                    </div>
+                </div>
+            </fieldset>
+
+            <fieldset class="mb-3">
+                <legend class="form-label mb-2">Torta</legend>
+                <div class="row g-3 align-items-end">
+                    <div class="col-sm-6">
+                        <select asp-for="CakeType" class="form-select">
+                            <option value="">Bez torte</option>
+                            <option value="Čokoladna">Čokoladna</option>
+                            <option value="Rođendanska">Rođendanska</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="form-check">
+                            <input asp-for="CakeIsFree" class="form-check-input" />
+                            <label asp-for="CakeIsFree" class="form-check-label">Torta je besplatna</label>
+                        </div>
+                    </div>
+                </div>
+            </fieldset>
+
+            <fieldset class="mb-3">
+                <legend class="form-label mb-2">Dodatni slavljenik</legend>
+                <div class="row g-3 align-items-end">
+                    <div class="col-sm-6">
+                        <label asp-for="ExtraCelebrantCount" class="form-label">Broj dodatnih slavljenika</label>
+                        <input asp-for="ExtraCelebrantCount" type="number" min="0" class="form-control" />
+                        <span asp-validation-for="ExtraCelebrantCount" class="text-danger"></span>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="form-check">
+                            <input asp-for="ExtraCelebrantIsCharged" class="form-check-input" />
+                            <label asp-for="ExtraCelebrantIsCharged" class="form-check-label">Dodatni slavljenik se naplaćuje</label>
+                        </div>
+                    </div>
+                </div>
+            </fieldset>
+
+            <fieldset class="mb-3">
+                <legend class="form-label mb-2">Dodatni animator</legend>
+                <div class="row g-3 align-items-end">
+                    <div class="col-sm-4">
+                        <label asp-for="ExtraAnimatorCount" class="form-label">Broj dodatnih animatora</label>
+                        <input asp-for="ExtraAnimatorCount" type="number" min="0" class="form-control" />
+                        <span asp-validation-for="ExtraAnimatorCount" class="text-danger"></span>
+                    </div>
+                    <div class="col-sm-4">
+                        <label asp-for="ExtraAnimatorHours" class="form-label">Broj sati</label>
+                        <input asp-for="ExtraAnimatorHours" type="number" min="0" step="0.5" class="form-control" />
+                        <span asp-validation-for="ExtraAnimatorHours" class="text-danger"></span>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="form-check">
+                            <input asp-for="ExtraAnimatorIsCharged" class="form-check-input" />
+                            <label asp-for="ExtraAnimatorIsCharged" class="form-check-label">Dodatni animator se naplaćuje</label>
+                        </div>
+                    </div>
+                </div>
+            </fieldset>
+
+            <div class="mb-3">
+                <label asp-for="Note" class="form-label">Napomena</label>
+                <textarea asp-for="Note" class="form-control" rows="3"></textarea>
+            </div>
+
+            <fieldset class="mb-3">
+                <legend class="form-label mb-2">Dodatne opcije</legend>
+                <div class="checkbox-list">
+                    @foreach (var opcija in AnimatorModel.DostupneDodatneOpcije)
+                    {
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="SelectedExtraOptions" value="@opcija" id="opcija-@opcija"
+                                   checked="@(Model.SelectedExtraOptions.Contains(opcija))" />
+                            <label class="form-check-label" for="opcija-@opcija">@opcija</label>
+                        </div>
+                    }
+                </div>
+            </fieldset>
+
+            <button type="submit" class="btn btn-primary w-100">Spremi narudžbu</button>
+        </form>
+    </div>
 </div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var checkboxes = document.querySelectorAll('.animator-checkbox');
+            var chipsContainer = document.getElementById('selectedAnimatorsChips');
+            var toggleLabel = document.getElementById('animatorToggleLabel');
+
+            function updateAnimatorUi() {
+                var selected = Array.prototype.filter.call(checkboxes, function (cb) { return cb.checked; });
+
+                chipsContainer.innerHTML = '';
+                selected.forEach(function (cb) {
+                    var chip = document.createElement('span');
+                    chip.className = 'chip';
+                    chip.textContent = cb.dataset.name;
+
+                    var removeBtn = document.createElement('button');
+                    removeBtn.type = 'button';
+                    removeBtn.className = 'chip-remove';
+                    removeBtn.setAttribute('aria-label', 'Ukloni ' + cb.dataset.name);
+                    removeBtn.textContent = '\u00d7';
+                    removeBtn.addEventListener('click', function () {
+                        cb.checked = false;
+                        updateAnimatorUi();
+                    });
+
+                    chip.appendChild(removeBtn);
+                    chipsContainer.appendChild(chip);
+                });
+
+                toggleLabel.textContent = selected.length === 0
+                    ? 'Odaberite animatore'
+                    : selected.length + ' od ' + checkboxes.length + ' odabrano';
+            }
+
+            checkboxes.forEach(function (cb) {
+                cb.addEventListener('change', updateAnimatorUi);
+            });
+
+            updateAnimatorUi();
+        });
+    </script>
+}
