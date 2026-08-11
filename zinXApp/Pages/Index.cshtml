@@ -9,13 +9,6 @@
         <h1 class="h3 mb-2 text-center">Prijava u sustav</h1>
         <p class="text-muted text-center mb-4">Odaberite ulogu i unesite četveroznamenkasti PIN.</p>
 
-        @if (!string.IsNullOrWhiteSpace(Model.PorukaStatusa))
-        {
-            <div class="alert alert-success" role="alert">
-                @Model.PorukaStatusa
-            </div>
-        }
-
         <form method="post" novalidate>
             <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
 
