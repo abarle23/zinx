@@ -163,6 +163,8 @@ public static class SeedData
     {
         var trazeneCijene = new List<PriceItem>
         {
+            new() { Name = "Čarape eventi", Type = "Eventi", Price = 2.70m, IsActive = true },
+            new() { Name = "Hrana eventi", Type = "Eventi", Price = 12.00m, IsActive = true },
             new() { Name = "Dječji šampanjac", Type = "Dodatna usluga", Price = 10.00m, IsActive = true },
             new() { Name = "Prskalice", Type = "Dodatna usluga", Price = 8.00m, IsActive = true },
             new() { Name = "Pinjata", Type = "Dodatna usluga", Price = 50.00m, IsActive = true },

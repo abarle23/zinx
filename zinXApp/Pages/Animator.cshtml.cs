@@ -31,6 +31,12 @@ public class AnimatorModel : PageModel
     public int? SocksCount { get; set; }
 
     [BindProperty]
+    public string? BirthdayStartTime { get; set; }
+
+    [BindProperty]
+    public string? BirthdayEndTime { get; set; }
+
+    [BindProperty]
     public string? KitchenReceiptNumber { get; set; }
 
     [BindProperty]
@@ -138,6 +144,8 @@ public class AnimatorModel : PageModel
             narudzba.PackageId = PackageId!.Value;
             narudzba.TotalChildren = TotalChildren!.Value;
             narudzba.SocksCount = SocksCount ?? 0;
+            narudzba.StartTime = KreirajVrijeme(BirthdayStartTime);
+            narudzba.EndTime = KreirajVrijeme(BirthdayEndTime);
             narudzba.KitchenReceiptNumber = OcistiKitchenReceiptNumber(KitchenReceiptNumber);
             narudzba.Note = Note;
             narudzba.Status = statusZaSpremanje;
@@ -163,8 +171,8 @@ public class AnimatorModel : PageModel
                 : DostupniAnimatori.Select(a => a.Id).FirstOrDefault(),
             ReservationLastName = ReservationLastName!.Trim(),
             CelebrantName = string.Empty,
-            StartTime = DateTime.Now,
-            EndTime = DateTime.Now,
+            StartTime = KreirajVrijeme(BirthdayStartTime),
+            EndTime = KreirajVrijeme(BirthdayEndTime),
             TotalChildren = TotalChildren!.Value,
             SocksCount = SocksCount ?? 0,
             KitchenReceiptNumber = OcistiKitchenReceiptNumber(KitchenReceiptNumber),
@@ -297,6 +305,27 @@ public class AnimatorModel : PageModel
             ModelState.AddModelError(nameof(SocksCount), "Broj čarapa ne smije biti negativan.");
         }
 
+        var imaPocetak = TryProcitajVrijeme(BirthdayStartTime, out var pocetak);
+        var imaKraj = TryProcitajVrijeme(BirthdayEndTime, out var kraj);
+
+        if (!jeNacrt)
+        {
+            if (!imaPocetak)
+            {
+                ModelState.AddModelError(nameof(BirthdayStartTime), "Vrijeme početka rođendana je obavezno.");
+            }
+
+            if (!imaKraj)
+            {
+                ModelState.AddModelError(nameof(BirthdayEndTime), "Vrijeme završetka rođendana je obavezno.");
+            }
+        }
+
+        if (imaPocetak && imaKraj && kraj <= pocetak)
+        {
+            ModelState.AddModelError(nameof(BirthdayEndTime), "Vrijeme završetka mora biti nakon vremena početka.");
+        }
+
         if (HotDogPommesQuantity < 0)
         {
             ModelState.AddModelError(nameof(HotDogPommesQuantity), "Količina ne smije biti negativna.");
@@ -365,6 +394,8 @@ public class AnimatorModel : PageModel
         PackageId = null;
         TotalChildren = null;
         SocksCount = null;
+        BirthdayStartTime = null;
+        BirthdayEndTime = null;
         KitchenReceiptNumber = null;
         HotDogPommesQuantity = null;
         NuggetsPommesQuantity = null;
@@ -425,6 +456,8 @@ public class AnimatorModel : PageModel
         PackageId = narudzba.PackageId;
         TotalChildren = narudzba.TotalChildren;
         SocksCount = narudzba.SocksCount;
+        BirthdayStartTime = FormatirajVrijeme(narudzba.StartTime);
+        BirthdayEndTime = FormatirajVrijeme(narudzba.EndTime);
         KitchenReceiptNumber = narudzba.KitchenReceiptNumber;
         HotDogPommesQuantity = narudzba.FoodEntries.FirstOrDefault(f => f.FoodType == "Hot dog + pomfrit")?.Quantity ?? 0;
         NuggetsPommesQuantity = narudzba.FoodEntries.FirstOrDefault(f => f.FoodType == "Nuggetsi + pomfrit")?.Quantity ?? 0;
@@ -457,5 +490,28 @@ public class AnimatorModel : PageModel
     private static string? OcistiKitchenReceiptNumber(string? vrijednost)
     {
         return string.IsNullOrWhiteSpace(vrijednost) ? null : vrijednost.Trim();
+    }
+
+    private static bool TryProcitajVrijeme(string? vrijednost, out TimeSpan vrijeme)
+    {
+        if (string.IsNullOrWhiteSpace(vrijednost))
+        {
+            vrijeme = default;
+            return false;
+        }
+
+        return TimeSpan.TryParse(vrijednost, out vrijeme);
+    }
+
+    private static DateTime KreirajVrijeme(string? vrijednost)
+    {
+        return TryProcitajVrijeme(vrijednost, out var vrijeme)
+            ? DateTime.Today.Add(vrijeme)
+            : DateTime.MinValue;
+    }
+
+    private static string? FormatirajVrijeme(DateTime vrijeme)
+    {
+        return vrijeme == DateTime.MinValue ? null : vrijeme.ToString("HH:mm");
     }
 }

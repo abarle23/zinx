@@ -21,11 +21,32 @@
             <div class="order-mini-list">
                 @foreach (var narudzba in Model.Narudzbe)
                 {
+                    var imaPocetak = narudzba.StartTime != DateTime.MinValue;
+                    var imaKraj = narudzba.EndTime != DateTime.MinValue;
+
                     <a asp-page="/Recepcija" asp-route-id="@narudzba.Id"
                        class="order-mini-card order-mini-card-link @(Model.OdabranaNarudzba?.Id == narudzba.Id ? "order-mini-card--active" : "")">
-                        <div class="fw-semibold">#@narudzba.Id · @narudzba.ReservationLastName</div>
-                        <div class="small text-muted">@narudzba.Package?.Name</div>
-                        <span class="status-badge @(narudzba.Status == "U naplati" ? "status-badge--naplati" : narudzba.Status == "U izradi" ? "status-badge--izradi" : "status-badge--spreman")">@narudzba.Status</span>
+                        <div class="d-flex justify-content-between align-items-start gap-3">
+                            <div>
+                                <div class="fw-semibold">#@narudzba.Id · @narudzba.ReservationLastName</div>
+                                <div class="small text-muted">@narudzba.Package?.Name</div>
+                                <span class="status-badge @(narudzba.Status == "Naplaćeno" ? "status-badge--placeno" : narudzba.Status == "U naplati" ? "status-badge--naplati" : narudzba.Status == "U izradi" ? "status-badge--izradi" : "status-badge--spreman")">@narudzba.Status</span>
+                            </div>
+                            <div class="small text-muted text-end text-nowrap">
+                                @if (imaPocetak && imaKraj)
+                                {
+                                    <span>@narudzba.StartTime.ToString("HH:mm") - @narudzba.EndTime.ToString("HH:mm")</span>
+                                }
+                                else if (imaPocetak)
+                                {
+                                    <span>Početak: @narudzba.StartTime.ToString("HH:mm")</span>
+                                }
+                                else if (imaKraj)
+                                {
+                                    <span>Završetak: @narudzba.EndTime.ToString("HH:mm")</span>
+                                }
+                            </div>
+                        </div>
                     </a>
                 }
             </div>
@@ -49,7 +70,7 @@
 
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <h2 class="h5 mb-0">Detalji narudžbe #@narudzba.Id</h2>
-                <span class="status-badge @(narudzba.Status == "U naplati" ? "status-badge--naplati" : narudzba.Status == "U izradi" ? "status-badge--izradi" : "status-badge--spreman")">@narudzba.Status</span>
+                <span class="status-badge @(narudzba.Status == "Naplaćeno" ? "status-badge--placeno" : narudzba.Status == "U naplati" ? "status-badge--naplati" : narudzba.Status == "U izradi" ? "status-badge--izradi" : "status-badge--spreman")">@narudzba.Status</span>
             </div>
 
             @if (!string.IsNullOrWhiteSpace(Model.PorukaUspjeha))
@@ -88,12 +109,6 @@
                 <dt class="col-sm-4">Broj čarapa</dt>
                 <dd class="col-sm-8">@narudzba.SocksCount</dd>
 
-                @if (!string.IsNullOrWhiteSpace(narudzba.KitchenReceiptNumber))
-                {
-                    <dt class="col-sm-4">Broj kuhinjskog računa</dt>
-                    <dd class="col-sm-8">@narudzba.KitchenReceiptNumber</dd>
-                }
-
                 <dt class="col-sm-4">Broj porcija hrane</dt>
                 <dd class="col-sm-8">@ukupnoObroka</dd>
 
@@ -125,6 +140,12 @@
                 {
                     <dt class="col-sm-4">Napomena</dt>
                     <dd class="col-sm-8">@narudzba.Note</dd>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(narudzba.KitchenReceiptNumber))
+                {
+                    <dt class="col-sm-4">Broj kuhinjskog računa</dt>
+                    <dd class="col-sm-8">@narudzba.KitchenReceiptNumber</dd>
                 }
             </dl>
 
@@ -260,9 +281,98 @@
     </div>
 
     <div class="dashboard-card">
-        <h2 class="h5 mb-2">Izračun naplate</h2>
-        <p class="text-muted small">Izračun će biti dodan u sljedećem koraku.</p>
+        <h2 class="h5 mb-2">Priprema naplate</h2>
+
+        @if (Model.OdabranaNarudzba is null)
+        {
+            <p class="text-muted small">Odaberite narudžbu za prikaz Remaris stavki i naplate.</p>
+        }
+        else if (Model.Izracun is null)
+        {
+            <div asp-validation-summary="All" class="text-danger"></div>
+        }
+        else
+        {
+            var narudzba = Model.OdabranaNarudzba;
+            var izracun = Model.Izracun;
+
+            @if (narudzba.Status != "U naplati")
+            {
+                <p class="text-muted small">Nalog je potrebno otvoriti prije unosa podataka za naplatu.</p>
+            }
+
+            <form method="post" asp-route-id="@narudzba.Id" class="mb-3">
+                <div asp-validation-summary="All" class="text-danger mb-2"></div>
+
+                <div class="mb-2">
+                    <label asp-for="DiscountPercentage" class="form-label">Popust (%)</label>
+                    <input asp-for="DiscountPercentage" type="number" min="0" max="100" step="0.01" class="form-control" disabled="@(narudzba.Status != "U naplati")" />
+                    <span asp-validation-for="DiscountPercentage" class="text-danger"></span>
+                </div>
+
+                <div class="mb-2">
+                    <label asp-for="DepositAmount" class="form-label">Akontacija / Polog (EUR)</label>
+                    <input asp-for="DepositAmount" type="number" min="0" step="0.01" class="form-control" disabled="@(narudzba.Status != "U naplati")" />
+                    <span asp-validation-for="DepositAmount" class="text-danger"></span>
+                </div>
+
+                <div class="mb-2">
+                    <label asp-for="RemarisReceiptNumber" class="form-label">Broj Remaris računa</label>
+                    <input asp-for="RemarisReceiptNumber" class="form-control" disabled="@(narudzba.Status != "U naplati")" />
+                    <span asp-validation-for="RemarisReceiptNumber" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="AdditionalRemarisReceiptNumber" class="form-label">Dodatni Remaris račun</label>
+                    <input asp-for="AdditionalRemarisReceiptNumber" class="form-control" disabled="@(narudzba.Status != "U naplati")" />
+                </div>
+
+                @if (narudzba.Status == "U naplati")
+                {
+                    <div class="d-grid gap-2">
+                        <button type="submit" asp-page-handler="Izracunaj" class="btn action-button action-button--outline">Ažuriraj izračun</button>
+                        <button type="submit" asp-page-handler="OznaciNaplaceno" class="btn action-button">Označi kao naplaćeno</button>
+                    </div>
+                }
+                else if (narudzba.Status == "Naplaćeno")
+                {
+                    <div class="alert alert-success mb-0" role="status">Nalog je naplaćen.</div>
+                }
+            </form>
+
+            <h3 class="h6 mb-2">Pregled Remaris stavki</h3>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Stavka</th>
+                            <th class="text-end">Količina</th>
+                            <th class="text-end">Cijena</th>
+                            <th class="text-end">Ukupno</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var stavka in izracun.RemarisItems)
+                        {
+                            <tr>
+                                <td>@stavka.Name</td>
+                                <td class="text-end">@stavka.Quantity.ToString("N2")</td>
+                                <td class="text-end">@stavka.UnitPrice.ToString("N2") EUR</td>
+                                <td class="text-end">@stavka.Total.ToString("N2") EUR</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-bold">
+                            <td colspan="3">Ukupno</td>
+                            <td class="text-end">@izracun.RemarisItems.Sum(item => item.Total).ToString("N2") EUR</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
     </div>
+
 </div>
 
 @section Scripts {

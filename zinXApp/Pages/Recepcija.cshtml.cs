@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using zinXApp.Data;
 using zinXApp.Models;
+using zinXApp.Services;
 
 namespace zinXApp.Pages;
 
@@ -20,6 +21,19 @@ public class RecepcijaModel : PageModel
     public string? PorukaUspjeha { get; set; }
     public bool PrikaziObrazacUredivanja { get; set; }
     public string PrijavljenaRecepcija { get; set; } = "Martina Babić";
+    public PaymentCalculation? Izracun { get; set; }
+
+    [BindProperty]
+    public decimal? DiscountPercentage { get; set; }
+
+    [BindProperty]
+    public decimal? DepositAmount { get; set; }
+
+    [BindProperty]
+    public string? RemarisReceiptNumber { get; set; }
+
+    [BindProperty]
+    public string? AdditionalRemarisReceiptNumber { get; set; }
 
     [BindProperty]
     public int? EditTotalChildren { get; set; }
@@ -84,6 +98,8 @@ public class RecepcijaModel : PageModel
             {
                 PopuniPoljaZaUredivanje(OdabranaNarudzba);
                 PrikaziObrazacUredivanja = prikaziUredi;
+                UcitajSpremljenuNaplatu(OdabranaNarudzba);
+                await IzracunajAsync(OdabranaNarudzba);
             }
         }
     }
@@ -211,9 +227,167 @@ public class RecepcijaModel : PageModel
         if (OdabranaNarudzba is not null)
         {
             PopuniPoljaZaUredivanje(OdabranaNarudzba);
+            UcitajSpremljenuNaplatu(OdabranaNarudzba);
+            await IzracunajAsync(OdabranaNarudzba);
         }
 
         return Page();
+    }
+
+    public async Task<IActionResult> OnPostIzracunajAsync(int id)
+    {
+        await UcitajNarudzbeAsync();
+        OdabranaNarudzba = Narudzbe.FirstOrDefault(o => o.Id == id);
+
+        if (OdabranaNarudzba is null)
+        {
+            return RedirectToPage();
+        }
+
+        PopuniPoljaZaUredivanje(OdabranaNarudzba);
+        ValidirajUlazIzracuna();
+        await IzracunajAsync(OdabranaNarudzba);
+
+        if (Izracun is not null && (DepositAmount ?? 0m) > Izracun.AmountAfterDiscount)
+        {
+            ModelState.AddModelError(nameof(DepositAmount), "Akontacija ne smije biti veća od iznosa nakon popusta prije torti i dodatnih opcija.");
+        }
+
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostOznaciNaplacenoAsync(int id)
+    {
+        await UcitajNarudzbeAsync();
+        OdabranaNarudzba = Narudzbe.FirstOrDefault(o => o.Id == id);
+
+        if (OdabranaNarudzba is null)
+        {
+            return RedirectToPage();
+        }
+
+        PopuniPoljaZaUredivanje(OdabranaNarudzba);
+
+        if (OdabranaNarudzba.Status != "U naplati")
+        {
+            ModelState.AddModelError(string.Empty, "Samo nalog sa statusom 'U naplati' može biti označen kao naplaćen.");
+        }
+
+        ValidirajUlazIzracuna();
+        await IzracunajAsync(OdabranaNarudzba);
+
+        if (Izracun is not null && (DepositAmount ?? 0m) > Izracun.AmountAfterDiscount)
+        {
+            ModelState.AddModelError(nameof(DepositAmount), "Akontacija ne smije biti veća od iznosa nakon popusta prije torti i dodatnih opcija.");
+        }
+
+        if (Izracun?.FoodQuantity > 0 && string.IsNullOrWhiteSpace(OdabranaNarudzba.KitchenReceiptNumber))
+        {
+            ModelState.AddModelError(string.Empty, "Broj kuhinjskog računa je obavezan kada nalog sadrži hranu.");
+        }
+
+        if (string.IsNullOrWhiteSpace(RemarisReceiptNumber))
+        {
+            ModelState.AddModelError(nameof(RemarisReceiptNumber), "Broj Remaris računa je obavezan prije označavanja naloga kao naplaćenog.");
+        }
+
+        if (!ModelState.IsValid || Izracun is null)
+        {
+            return Page();
+        }
+
+        var payment = OdabranaNarudzba.Payment;
+        if (payment is null)
+        {
+            payment = new Payment { BirthdayOrderId = OdabranaNarudzba.Id };
+            OdabranaNarudzba.Payment = payment;
+        }
+
+        payment.DiscountPercent = DiscountPercentage ?? 0m;
+        payment.Deposit = DepositAmount ?? 0m;
+        payment.TotalAmount = Izracun.FinalAmount;
+        payment.PaidAt = DateTime.UtcNow;
+
+        var receiptNumber = RemarisReceiptNumber!.Trim();
+        var additionalReceiptNumber = string.IsNullOrWhiteSpace(AdditionalRemarisReceiptNumber)
+            ? null
+            : AdditionalRemarisReceiptNumber.Trim();
+
+        var invoices = payment.RemarisInvoices.OrderBy(invoice => invoice.Id).ToList();
+        var primaryInvoice = invoices.FirstOrDefault();
+        if (primaryInvoice is null)
+        {
+            payment.RemarisInvoices.Add(new RemarisInvoice
+            {
+                InvoiceNumber = receiptNumber
+            });
+        }
+        else
+        {
+            primaryInvoice.InvoiceNumber = receiptNumber;
+        }
+
+        var secondaryInvoice = invoices.Skip(1).FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(additionalReceiptNumber))
+        {
+            if (secondaryInvoice is null)
+            {
+                payment.RemarisInvoices.Add(new RemarisInvoice
+                {
+                    InvoiceNumber = additionalReceiptNumber
+                });
+            }
+            else
+            {
+                secondaryInvoice.InvoiceNumber = additionalReceiptNumber;
+            }
+        }
+
+        OdabranaNarudzba.Status = "Naplaćeno";
+        await _db.SaveChangesAsync();
+
+        return RedirectToPage(new { id });
+    }
+
+    private void ValidirajUlazIzracuna()
+    {
+        if (DiscountPercentage is < 0m or > 100m)
+        {
+            ModelState.AddModelError(nameof(DiscountPercentage), "Popust mora biti između 0 i 100 posto.");
+        }
+
+        if (DepositAmount < 0m)
+        {
+            ModelState.AddModelError(nameof(DepositAmount), "Akontacija ne smije biti negativna.");
+        }
+    }
+
+    private async Task IzracunajAsync(BirthdayOrder narudzba)
+    {
+        var cijene = await _db.PriceItems
+            .Where(item => item.IsActive)
+            .ToDictionaryAsync(item => item.Name, item => item.Price);
+
+        try
+        {
+            Izracun = PaymentCalculator.Calculate(
+                narudzba,
+                cijene,
+                DiscountPercentage ?? 0m,
+                DepositAmount ?? 0m);
+        }
+        catch (InvalidOperationException exception)
+        {
+            ModelState.AddModelError(string.Empty, exception.Message);
+        }
+    }
+
+    private void UcitajSpremljenuNaplatu(BirthdayOrder narudzba)
+    {
+        DiscountPercentage = narudzba.Payment?.DiscountPercent ?? 0m;
+        DepositAmount = narudzba.Payment?.Deposit ?? 0m;
+        RemarisReceiptNumber = narudzba.Payment?.RemarisInvoices.OrderBy(invoice => invoice.Id).FirstOrDefault()?.InvoiceNumber;
+        AdditionalRemarisReceiptNumber = narudzba.Payment?.RemarisInvoices.OrderBy(invoice => invoice.Id).Skip(1).FirstOrDefault()?.InvoiceNumber;
     }
 
     private void ValidirajIzmjene()
@@ -327,7 +501,10 @@ public class RecepcijaModel : PageModel
             .Include(o => o.ExtraCelebrant)
             .Include(o => o.ExtraAnimator)
             .Include(o => o.ExtraOptionEntries)
-            .OrderByDescending(o => o.CreatedAt)
+            .Include(o => o.Payment).ThenInclude(payment => payment!.RemarisInvoices)
+            .OrderBy(o => o.EndTime == DateTime.MinValue ? 1 : 0)
+            .ThenBy(o => o.EndTime)
+            .ThenByDescending(o => o.CreatedAt)
             .ToListAsync();
     }
 

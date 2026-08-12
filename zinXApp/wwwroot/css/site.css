@@ -449,9 +449,9 @@ body {
 }
 
 .dashboard-card .alert-success {
-  background-color: #fce7f3;
-  border-color: #fbcfe8;
-  color: #9d174d;
+  background-color: #dcfce7;
+  border-color: #bbf7d0;
+  color: #166534;
 }
 
 /* Compact form grid for dense sections */
@@ -489,6 +489,11 @@ body {
 .status-badge--naplati {
   background-color: #fce7f3;
   color: #9d174d;
+}
+
+.status-badge--placeno {
+  background-color: #dcfce7;
+  color: #166534;
 }
 
 /* Reusable action button */
