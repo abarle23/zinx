@@ -17,6 +17,8 @@ public class RecepcijaModel : PageModel
     }
 
     public List<BirthdayOrder> Narudzbe { get; set; } = new();
+    public List<BirthdayOrder> ActiveOrders { get; set; } = new();
+    public List<BirthdayOrder> PaidOrders { get; set; } = new();
     public BirthdayOrder? OdabranaNarudzba { get; set; }
     public string? PorukaUspjeha { get; set; }
     public bool PrikaziObrazacUredivanja { get; set; }
@@ -502,10 +504,20 @@ public class RecepcijaModel : PageModel
             .Include(o => o.ExtraAnimator)
             .Include(o => o.ExtraOptionEntries)
             .Include(o => o.Payment).ThenInclude(payment => payment!.RemarisInvoices)
-            .OrderBy(o => o.EndTime == DateTime.MinValue ? 1 : 0)
-            .ThenBy(o => o.EndTime)
-            .ThenByDescending(o => o.CreatedAt)
             .ToListAsync();
+
+        ActiveOrders = Narudzbe
+            .Where(o => o.Status == "U izradi" || o.Status == "Spreman za naplatu" || o.Status == "U naplati")
+            .OrderBy(o => o.EndTime == DateTime.MinValue ? 1 : 0)
+            .ThenBy(o => o.EndTime.TimeOfDay)
+            .ThenBy(o => o.Id)
+            .ToList();
+
+        PaidOrders = Narudzbe
+            .Where(o => o.Status == "Naplaćeno")
+            .OrderByDescending(o => o.CreatedAt)
+            .ThenByDescending(o => o.Id)
+            .ToList();
     }
 
     private static string? OcistiKitchenReceiptNumber(string? vrijednost)
