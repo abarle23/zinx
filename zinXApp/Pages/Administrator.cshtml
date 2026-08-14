@@ -2,9 +2,167 @@
 @model AdministratorModel
 @{
     ViewData["Title"] = "Administrator";
+    ViewData["UseAppShell"] = true;
+    ViewData["NavLabel"] = "Administracija";
+    ViewData["RoleBadge"] = "Administrator";
+    ViewData["UserLabel"] = "Prijavljeni administrator: " + Model.PrijavljeniAdministrator;
 }
 
-<div class="text-center">
-    <h1 class="display-5">Administrator</h1>
-    <p>Ovo je početna stranica za ulogu Administrator.</p>
+<div class="row g-3">
+    <div class="col-12">
+    <div class="dashboard-card">
+        <h1 class="h5 mb-3">Korisnici</h1>
+
+        @if (!string.IsNullOrWhiteSpace(Model.PorukaUspjeha))
+        {
+            <div class="alert alert-success" role="alert">
+                @Model.PorukaUspjeha
+            </div>
+        }
+
+        <div asp-validation-summary="All" class="text-danger mb-2"></div>
+
+        @if (Model.Korisnici.Count == 0)
+        {
+            <p class="text-muted small">Nema dostupnih korisnika.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Korisnik</th>
+                            <th>Uloga</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var korisnik in Model.Korisnici)
+                        {
+                            <tr>
+                                <td>@korisnik.PunoIme</td>
+                                <td>@korisnik.Uloga</td>
+                                <td>
+                                    <span class="badge @(korisnik.IsActive ? "text-bg-success" : "text-bg-secondary")">
+                                        @(korisnik.IsActive ? "Aktivan" : "Neaktivan")
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <form method="post" asp-page-handler="PromijeniStatus" class="d-inline">
+                                        <input type="hidden" name="userId" value="@korisnik.Id" />
+                                        <button type="submit" class="btn action-button action-button--outline btn-sm">
+                                            @(korisnik.IsActive ? "Deaktiviraj" : "Aktiviraj")
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+    </div>
+
+    <div class="col-12 col-xl-6">
+    <div class="dashboard-card">
+        <h2 class="h5 mb-3">Paketi</h2>
+        <form method="post" asp-page-handler="SpremiPakete">
+            <div asp-validation-summary="All" class="text-danger mb-2"></div>
+
+            @if (Model.Paketi.Count == 0)
+            {
+                <p class="text-muted small">Nema dostupnih paketa.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>Paket</th>
+                                <th>Uključeno osoba</th>
+                                <th>Cijena (EUR)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < Model.Paketi.Count; i++)
+                            {
+                                <tr>
+                                    <td>
+                                        @Model.Paketi[i].Name
+                                        <input asp-for="Paketi[i].Id" type="hidden" />
+                                        <input asp-for="Paketi[i].Name" type="hidden" />
+                                        <input asp-for="Paketi[i].IncludedChildren" type="hidden" />
+                                    </td>
+                                    <td>@Model.Paketi[i].IncludedChildren</td>
+                                    <td>
+                                        <input asp-for="Paketi[i].BasePrice" type="number" min="0" step="0.01" class="form-control form-control-sm" />
+                                        <span asp-validation-for="Paketi[i].BasePrice" class="text-danger"></span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <button type="submit" class="btn action-button">Spremi cijene paketa</button>
+            }
+        </form>
+    </div>
+    </div>
+
+    <div class="col-12 col-xl-6">
+    <div class="dashboard-card">
+        <h2 class="h5 mb-3">Cjenik</h2>
+        <form method="post" asp-page-handler="SpremiCjenik">
+            <div asp-validation-summary="All" class="text-danger mb-2"></div>
+
+            @if (Model.StavkeCjenika.Count == 0)
+            {
+                <p class="text-muted small">Nema dostupnih stavki cjenika.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>Stavka</th>
+                                <th>Kategorija</th>
+                                <th>Cijena (EUR)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < Model.StavkeCjenika.Count; i++)
+                            {
+                                <tr>
+                                    <td>
+                                        @Model.StavkeCjenika[i].Name
+                                        <input asp-for="StavkeCjenika[i].Id" type="hidden" />
+                                        <input asp-for="StavkeCjenika[i].Name" type="hidden" />
+                                        <input asp-for="StavkeCjenika[i].Type" type="hidden" />
+                                    </td>
+                                    <td>@Model.StavkeCjenika[i].Type</td>
+                                    <td>
+                                        <input asp-for="StavkeCjenika[i].Price" type="number" min="0" step="0.01" class="form-control form-control-sm" />
+                                        <span asp-validation-for="StavkeCjenika[i].Price" class="text-danger"></span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <button type="submit" class="btn action-button">Spremi cjenik</button>
+            }
+        </form>
+    </div>
+    </div>
 </div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

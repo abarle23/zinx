@@ -12,55 +12,50 @@ public static class SeedData
     {
         var pinHasher = new PinHasher();
 
-        if (!context.AppUsers.Any())
-        {
-            context.AppUsers.AddRange(
-                new AppUser
-                {
-                    FirstName = "Ana",
-                    LastName = "Animatorica",
-                    Role = "Animator",
-                    PinHash = pinHasher.Hash("1111"),
-                    IsActive = true
-                },
-                new AppUser
-                {
-                    FirstName = "Petra",
-                    LastName = "Horvat",
-                    Role = "Animator",
-                    PinHash = pinHasher.Hash("1112"),
-                    IsActive = true
-                },
-                new AppUser
-                {
-                    FirstName = "Luka",
-                    LastName = "Kovačević",
-                    Role = "Animator",
-                    PinHash = pinHasher.Hash("1113"),
-                    IsActive = true
-                },
-                new AppUser
-                {
-                    FirstName = "Iva",
-                    LastName = "Recepcionerka",
-                    Role = "Recepcija",
-                    PinHash = pinHasher.Hash("2222"),
-                    IsActive = true
-                },
-                new AppUser
-                {
-                    FirstName = "Marko",
-                    LastName = "Administratorović",
-                    Role = "Administrator",
-                    PinHash = pinHasher.Hash("3333"),
-                    IsActive = true
-                });
-        }
+        UpsertUsers(context, pinHasher);
 
         UpsertPackages(context);
         UpsertPriceItems(context);
 
         context.SaveChanges();
+    }
+
+    private static void UpsertUsers(ApplicationDbContext context, PinHasher pinHasher)
+    {
+        var trazeniKorisnici = new List<(string FirstName, string LastName, string Role, string Pin)>
+        {
+            ("Petra", "Horvat", "Animator", "1111"),
+            ("Luka", "Kovačević", "Animator", "1112"),
+            ("Maja", "Radić", "Animator", "1113"),
+            ("Martina", "Babić", "Recepcija", "2222"),
+            ("Marko", "Kovač", "Administrator", "3333")
+        };
+
+        var postojeciKorisnici = context.AppUsers.ToList();
+
+        foreach (var trazeni in trazeniKorisnici)
+        {
+            var postojeci = postojeciKorisnici.FirstOrDefault(k =>
+                k.Role == trazeni.Role &&
+                pinHasher.Verify(trazeni.Pin, k.PinHash));
+
+            if (postojeci is null)
+            {
+                context.AppUsers.Add(new AppUser
+                {
+                    FirstName = trazeni.FirstName,
+                    LastName = trazeni.LastName,
+                    Role = trazeni.Role,
+                    PinHash = pinHasher.Hash(trazeni.Pin),
+                    IsActive = true
+                });
+                continue;
+            }
+
+            postojeci.FirstName = trazeni.FirstName;
+            postojeci.LastName = trazeni.LastName;
+            postojeci.Role = trazeni.Role;
+        }
     }
 
     private static void UpsertPackages(ApplicationDbContext context)
