@@ -9,12 +9,12 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/zinXApp.styles.css" asp-append-version="true" />
 </head>
-<body>
+<body class="@(ViewData["IsLoginPage"] is true ? "login-body" : string.Empty)">
     @if (ViewData["UseAppShell"] is true)
     {
         <div class="app-shell">
             <aside class="app-sidebar">
-                <div class="app-sidebar-brand">zinX</div>
+                <div class="app-sidebar-brand"><span class="app-brand-zin">zin</span><span class="app-brand-x">X</span></div>
                 <nav class="app-sidebar-nav">
                     <span class="app-sidebar-nav-item">@ViewData["NavLabel"]</span>
                 </nav>
@@ -30,6 +30,10 @@
                 </main>
             </div>
         </div>
+    }
+    else if (ViewData["IsLoginPage"] is true)
+    {
+        @RenderBody()
     }
     else
     {

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
 using zinXApp.Data;
 using zinXApp.Models;
 
@@ -121,6 +122,11 @@ public class AnimatorModel : PageModel
         await LoadAktivniNaloziAsync();
         var spremiKaoNacrt = string.Equals(akcija, "nacrt", StringComparison.OrdinalIgnoreCase);
         var statusZaSpremanje = spremiKaoNacrt ? "U izradi" : "Spreman za naplatu";
+
+        if (!string.IsNullOrWhiteSpace(ReservationLastName))
+        {
+            ReservationLastName = NormalizirajPrezimeRezervacije(ReservationLastName);
+        }
 
         ValidirajUnos(spremiKaoNacrt);
 
@@ -490,6 +496,20 @@ public class AnimatorModel : PageModel
     private static string? OcistiKitchenReceiptNumber(string? vrijednost)
     {
         return string.IsNullOrWhiteSpace(vrijednost) ? null : vrijednost.Trim();
+    }
+
+    private static string NormalizirajPrezimeRezervacije(string vrijednost)
+    {
+        var ocisceno = vrijednost.Trim();
+
+        if (ocisceno.Length == 0)
+        {
+            return ocisceno;
+        }
+
+        var prvoSlovo = ocisceno[..1];
+        var ostatak = ocisceno.Length > 1 ? ocisceno[1..] : string.Empty;
+        return CultureInfo.CurrentCulture.TextInfo.ToUpper(prvoSlovo) + ostatak;
     }
 
     private static bool TryProcitajVrijeme(string? vrijednost, out TimeSpan vrijeme)

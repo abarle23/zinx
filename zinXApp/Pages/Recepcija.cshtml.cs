@@ -348,7 +348,7 @@ public class RecepcijaModel : PageModel
         OdabranaNarudzba.Status = "Naplaćeno";
         await _db.SaveChangesAsync();
 
-        return RedirectToPage(new { id });
+        return RedirectToPage("/Recepcija", new { id = (int?)null });
     }
 
     private void ValidirajUlazIzracuna()
@@ -386,10 +386,15 @@ public class RecepcijaModel : PageModel
 
     private void UcitajSpremljenuNaplatu(BirthdayOrder narudzba)
     {
-        DiscountPercentage = narudzba.Payment?.DiscountPercent ?? 0m;
-        DepositAmount = narudzba.Payment?.Deposit ?? 0m;
+        DiscountPercentage = PretvoriNuluUPraznuVrijednost(narudzba.Payment?.DiscountPercent);
+        DepositAmount = PretvoriNuluUPraznuVrijednost(narudzba.Payment?.Deposit);
         RemarisReceiptNumber = narudzba.Payment?.RemarisInvoices.OrderBy(invoice => invoice.Id).FirstOrDefault()?.InvoiceNumber;
         AdditionalRemarisReceiptNumber = narudzba.Payment?.RemarisInvoices.OrderBy(invoice => invoice.Id).Skip(1).FirstOrDefault()?.InvoiceNumber;
+    }
+
+    private static decimal? PretvoriNuluUPraznuVrijednost(decimal? vrijednost)
+    {
+        return vrijednost is null || vrijednost.Value == 0m ? null : vrijednost;
     }
 
     private void ValidirajIzmjene()

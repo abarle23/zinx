@@ -11,9 +11,17 @@
 <div class="dashboard-grid dashboard-grid--three">
     <div class="dashboard-card">
         <h1 class="h5 mb-3">Narudžbe</h1>
-        <p class="text-muted small mb-3">Podaci se automatski osvježavaju svakih 15 sekundi.</p>
+        @if (Model.OdabranaNarudzba is null)
+        {
+            <p class="text-muted small mb-3">Podaci se automatski osvježavaju svakih 15 sekundi.</p>
+        }
+        else
+        {
+            <p class="text-muted small mb-3">Automatsko osvježavanje pauzirano je tijekom obrade naloga.</p>
+        }
 
-        <h2 class="h6 mb-2">Aktivni nalozi</h2>
+        <div class="reception-order-section mb-4">
+            <h2 class="reception-section-title">Aktivni nalozi <span class="reception-section-count">@Model.ActiveOrders.Count</span></h2>
         @if (Model.ActiveOrders.Count == 0)
         {
             <p class="text-muted small mb-3">Nema aktivnih naloga.</p>
@@ -53,8 +61,10 @@
                 }
             </div>
         }
+        </div>
 
-        <h2 class="h6 mb-2">Naplaćeni nalozi</h2>
+        <div class="reception-order-section reception-order-section--paid">
+            <h2 class="reception-section-title">Naplaćeni nalozi <span class="reception-section-count">@Model.PaidOrders.Count</span></h2>
         @if (Model.PaidOrders.Count == 0)
         {
             <p class="text-muted small">Nema naplaćenih naloga.</p>
@@ -67,8 +77,7 @@
                     var imaPocetak = narudzba.StartTime != DateTime.MinValue;
                     var imaKraj = narudzba.EndTime != DateTime.MinValue;
 
-                    <a asp-page="/Recepcija" asp-route-id="@narudzba.Id"
-                       class="order-mini-card order-mini-card-link @(Model.OdabranaNarudzba?.Id == narudzba.Id ? "order-mini-card--active" : "")">
+                    <div class="order-mini-card order-mini-card--archive">
                         <div class="d-flex justify-content-between align-items-start gap-3">
                             <div>
                                 <div class="fw-semibold">#@narudzba.Id · @narudzba.ReservationLastName</div>
@@ -90,10 +99,11 @@
                                 }
                             </div>
                         </div>
-                    </a>
+                    </div>
                 }
             </div>
         }
+        </div>
     </div>
 
     <div class="dashboard-card">
@@ -192,7 +202,11 @@
                 }
             </dl>
 
-            @if (!Model.PrikaziObrazacUredivanja)
+            @if (narudzba.Status == "Naplaćeno")
+            {
+                <p class="text-muted small">Nalog je naplaćen i dostupan je samo za pregled.</p>
+            }
+            else if (!Model.PrikaziObrazacUredivanja)
             {
                 <a asp-page="/Recepcija" asp-route-id="@narudzba.Id" asp-route-prikaziUredi="true" class="btn action-button action-button--outline">Uredi podatke</a>
             }
@@ -349,13 +363,13 @@
 
                 <div class="mb-2">
                     <label asp-for="DiscountPercentage" class="form-label">Popust (%)</label>
-                    <input asp-for="DiscountPercentage" type="number" min="0" max="100" step="0.01" class="form-control" disabled="@(narudzba.Status != "U naplati")" />
+                    <input asp-for="DiscountPercentage" type="number" min="0" max="100" step="0.01" class="form-control" placeholder="npr. 10" disabled="@(narudzba.Status != "U naplati")" />
                     <span asp-validation-for="DiscountPercentage" class="text-danger"></span>
                 </div>
 
                 <div class="mb-2">
                     <label asp-for="DepositAmount" class="form-label">Akontacija / Polog (EUR)</label>
-                    <input asp-for="DepositAmount" type="number" min="0" step="0.01" class="form-control" disabled="@(narudzba.Status != "U naplati")" />
+                    <input asp-for="DepositAmount" type="number" min="0" step="0.01" class="form-control" placeholder="npr. 40" disabled="@(narudzba.Status != "U naplati")" />
                     <span asp-validation-for="DepositAmount" class="text-danger"></span>
                 </div>
 
@@ -423,6 +437,7 @@
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             var refreshIntervalMs = 15000;
+            var receptionRefreshPausedBySelection = @(Model.OdabranaNarudzba is null ? "false" : "true");
             var editForm = document.querySelector('form[asp-page-handler="SpremiIzmjene"], form[action*="handler=SpremiIzmjene"]');
             var paymentButton = document.querySelector('button[formaction*="handler=Izracunaj"], button[formaction*="handler=OznaciNaplaceno"]');
             var paymentForm = paymentButton ? paymentButton.closest('form') : null;
@@ -470,6 +485,10 @@
             }
 
             function shouldPauseRefresh() {
+                if (receptionRefreshPausedBySelection) {
+                    return true;
+                }
+
                 return hasUnsavedEditChanges
                     || hasUnsavedPaymentChanges
                     || isFocusedInside(editForm)
